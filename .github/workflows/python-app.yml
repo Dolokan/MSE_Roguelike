@@ -34,10 +34,10 @@ jobs:
         flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
         flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
     - name: Test with pytest and coverage
+      env:
+        SDL_VIDEODRIVER: dummy
+        SDL_AUDIODRIVER: dummy
       run: |
-        env:
-          SDL_VIDEODRIVER: dummy
-          SDL_AUDIODRIVER: dummy
         set -o pipefail
         python -m pytest --junitxml=pytest.xml --cov=src --cov-branch --cov-report=term-missing:skip-covered --cov-report=json:cov.json | tee pytest.txt
     - name: Publish test & coverage report # This step was created with the help of Google Antigravity
