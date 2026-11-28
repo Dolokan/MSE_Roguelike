@@ -2,9 +2,6 @@ import os
 import pytest
 import pygame
 
-# Set dummy video driver for headless environment in CI
-os.environ["SDL_VIDEODRIVER"] = "dummy"
-
 from src.ui.asset_manager import load_assets, ASSETS
 
 @pytest.fixture(scope="module", autouse=True)
