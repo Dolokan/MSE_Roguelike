@@ -11,14 +11,19 @@ def setup_pygame_display(): # Initialize pygame modules for testing
     yield
     pygame.quit()
 
-def test_load_assets_populates_asset_dictionary(): # Execute asset loading
+def test_load_assets_populates_asset_dictionary():
+    # Execute asset loading
     load_assets()
 
     # Verify player idle sprite exists in assets dictionary
     assert "player_idle" in ASSETS
 
-    # Verify loaded asset is valid pygame surface
-    surface = ASSETS["player_idle"]
-    assert isinstance(surface, pygame.Surface)
-    assert surface.get_width() > 0
-    assert surface.get_height() > 0
+    # Verify loaded asset contains valid pygame surfaces in grid structure
+    sprites = ASSETS["player_idle"]
+    assert isinstance(sprites, list)
+    assert len(sprites) == 4
+
+    first_surface = sprites[0][0]
+    assert isinstance(first_surface, pygame.Surface)
+    assert first_surface.get_width() == 32
+    assert first_surface.get_height() == 32
