@@ -1,62 +1,82 @@
 # src/main.py
-
-import pygame, sys
-from src.ui.debug import debug
-from src.ui.asset_manager import load_assets, ASSETS
+import sys
+import pygame
+from src.application.game_session import GameSession
+from src.combat.infrastructure.repositories.in_memory_enemy_repository import InMemoryEnemyRepository
+from src.combat.application.services.enemy_spawn_service import EnemySpawnService
+from src.combat.domain.services.collision_service import CollisionService
 from src.combat.domain.model.Player import Player
+from src.ui.asset_manager import load_assets
+from src.ui.debug import debug
+from src.ui.level_view import LevelView
+from src.ui.shop_menu import ShopMenu
 
 class Game:
-    def __init__(self):
-
-        # general setup
+    def __init__(self) -> None:
+        # General pygame setup
         pygame.init()
-        self.screen = pygame.display.set_mode((1280,720))
+        self.screen = pygame.display.set_mode((1280, 720))
         pygame.display.set_caption('Team 9: Roguelike Auto Battler')
         self.clock = pygame.time.Clock()
         self.debug_mode = False
 
-        # Load all graphic assets into memory
+        # Load graphic assets into memory
         load_assets()
 
-        # Instantiate domain model
-        self.player = Player(player_id=1, x=400.0, y=300.0, speed=250.0)
+        # Instantiate domain models and application session
+        player = Player(player_id=1, x=400.0, y=300.0, speed=250.0)
+        self.enemy_repo = InMemoryEnemyRepository()
+        self.spawn_service = EnemySpawnService(self.enemy_repo)
+        self.collision_service = CollisionService()
+        self.session = GameSession(
+        player=player,
+        enemy_repository=self.enemy_repo,
+        enemy_spawn_service=self.spawn_service,
+        collision_service=self.collision_service)
 
-    def run(self):
+        # Spawn an initial test enemy
+        self.spawn_service.spawn_slime(x=800.0, y=500.0)
 
-        # main pygame loop
+        # Instantiate UI views
+        self.shop_menu = ShopMenu(screen=self.screen, on_close=self.session.close_shop)
+        self.level_view = LevelView(screen=self.screen, session=self.session, shop_menu=self.shop_menu)
+
+    def run(self) -> None:
+        # Main pygame loop
         while True:
-            for event in pygame.event.get():
+            events = pygame.event.get()
+            for event in events:
                 if event.type == pygame.QUIT:
                     pygame.quit()
                     sys.exit()
-                # handle discrete key presses
-                if event.type == pygame.KEYDOWN or event.type == pygame.KEYUP:
-                    # toggle global debug mode
-                    if event.key == pygame.K_F2 and event.type == pygame.KEYDOWN:
+                if event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_F2:
                         self.debug_mode = not self.debug_mode
                         print(f"[INFO] Debug Mode: {self.debug_mode}")
+                    if event.key == pygame.K_m:
+                        self.session.toggle_pause()
 
-            # delta time / tick
+            # Compute delta time in seconds
             dt = self.clock.tick(60) / 1000.0
 
-            # handle continuous key presses
-            keys = pygame.key.get_pressed()
-            dx = float((keys[pygame.K_d] or keys[pygame.K_RIGHT]) - (keys[pygame.K_a] or keys[pygame.K_LEFT]))
-            dy = float((keys[pygame.K_s] or keys[pygame.K_DOWN]) - (keys[pygame.K_w] or keys[pygame.K_UP]))
+            # Route input depending on pause state
+            if self.session.is_paused:
+                self.shop_menu.handle_input(events)
+            else:
+                keys = pygame.key.get_pressed()
+                dx = float((keys[pygame.K_d] or keys[pygame.K_RIGHT]) - (keys[pygame.K_a] or keys[pygame.K_LEFT]))
+                dy = float((keys[pygame.K_s] or keys[pygame.K_DOWN]) - (keys[pygame.K_w] or keys[pygame.K_UP]))
+                self.session.step(dt, dx, dy)
 
-            # update domain model
-            self.player.move(dx, dy, dt)
+            # Render current frame
+            self.level_view.render()
 
-            # rendering
-            self.screen.fill('#71DDEE')
-            player_surface = ASSETS['player_idle'][0][0]
-            # pygame.draw.rect(self.screen, (230, 50, 50), (int(self.player.x), int(self.player.y), 32, 32))
-            self.screen.blit(player_surface, (int(self.player.x), int(self.player.y)))
             if self.debug_mode:
-                x = pygame.display.get_surface().get_size()[0] - 100
-                debug('fps: ' + str(int(self.clock.get_fps())), x, 20)
+                debug_x = self.screen.get_size()[0] - 100
+                debug('fps: ' + str(int(self.clock.get_fps())), debug_x, 20)
 
             pygame.display.update()
+
 
 if __name__ == '__main__':
     game = Game()
