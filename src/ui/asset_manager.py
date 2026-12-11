@@ -1,14 +1,28 @@
-# asset_manager.py
-
+# src\ui\asset_manager.py
 from pathlib import Path
 import pygame
 
-# Set up base project directory path
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
-GRAPHICS_DIR = BASE_DIR / "graphics"
+# Resolve project root directory independent of current working directory
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+GRAPHICS_DIR = PROJECT_ROOT / "graphics"
+
+# Typography
+UI_FONT_PATH = str(PROJECT_ROOT / "font" / "joystix monospace.otf")
+UI_FONT_SIZE = 18
 
 SCALEFACTOR = 2.0
 ASSETS = {}
+
+def load_assets():
+    # Load player idle animation frames
+    ASSETS['player_idle'] = import_sprite_sheet(4, 1, 'Character/NinjaGreen/SeparateAnim/Idle.png')
+    # Load slime enemy animation frames
+    ASSETS['slime3'] = import_sprite_sheet(4, 4, 'Monster/Slime3/Slime3.png')
+    # Background Images
+    ASSETS['level_background'] = import_image('Backgrounds/LevelFloor.png')
+    ASSETS['level_foreground'] = import_image('Backgrounds/LevelForeground.png')
+    # Typography
+    ASSETS['ui_font'] = pygame.font.Font(UI_FONT_PATH, UI_FONT_SIZE)
 
 def import_image(relative_path):
     # Load single image file
@@ -43,7 +57,3 @@ def import_sprite_sheet(columns, rows, relative_path):
 
     print(f'[INFO] import {name} {columns}x{rows}={count} {img_width}x{img_height}px')
     return surface_list
-
-def load_assets():
-    # Load player single sprite or idle sprite
-    ASSETS['player_idle'] = import_sprite_sheet(4,1,'Character/NinjaGreen/SeparateAnim/Idle.png')

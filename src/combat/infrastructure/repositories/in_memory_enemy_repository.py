@@ -1,7 +1,6 @@
+# src\combat\infrastructure\repositories\in_memory_enemy_repository.py
 from typing import Protocol
-
 from src.combat.domain.model.Enemy import Enemy
-
 
 class EnemyRepository(Protocol):
     """Repository interface for Enemy aggregates."""

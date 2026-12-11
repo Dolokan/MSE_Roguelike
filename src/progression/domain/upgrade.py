@@ -1,4 +1,4 @@
-
+# src/progression/domain/upgrade.py
 from dataclasses import dataclass
 from enum import Enum
 import math
