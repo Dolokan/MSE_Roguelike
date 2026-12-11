@@ -1,14 +1,13 @@
 # src\ui\asset_manager.py
-
 from pathlib import Path
 import pygame
 
-# Set up base project directory path
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
-GRAPHICS_DIR = BASE_DIR / "graphics"
+# Resolve project root directory independent of current working directory
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+GRAPHICS_DIR = PROJECT_ROOT / "graphics"
 
 # Typography
-UI_FONT_PATH = "../font/joystix monospace.otf"
+UI_FONT_PATH = str(PROJECT_ROOT / "font" / "joystix monospace.otf")
 UI_FONT_SIZE = 18
 
 SCALEFACTOR = 2.0

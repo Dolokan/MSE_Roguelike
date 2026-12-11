@@ -4,6 +4,7 @@ import pygame
 from src.application.game_session import GameSession
 from src.combat.infrastructure.repositories.in_memory_enemy_repository import InMemoryEnemyRepository
 from src.combat.application.services.enemy_spawn_service import EnemySpawnService
+from src.combat.domain.services.collision_service import CollisionService
 from src.combat.domain.model.Player import Player
 from src.ui.asset_manager import load_assets
 from src.ui.debug import debug
@@ -26,7 +27,12 @@ class Game:
         player = Player(player_id=1, x=400.0, y=300.0, speed=250.0)
         self.enemy_repo = InMemoryEnemyRepository()
         self.spawn_service = EnemySpawnService(self.enemy_repo)
-        self.session = GameSession(player=player, enemy_repository=self.enemy_repo, enemy_spawn_service=self.spawn_service)
+        self.collision_service = CollisionService()
+        self.session = GameSession(
+        player=player,
+        enemy_repository=self.enemy_repo,
+        enemy_spawn_service=self.spawn_service,
+        collision_service=self.collision_service)
 
         # Spawn an initial test enemy
         self.spawn_service.spawn_slime(x=800.0, y=500.0)
