@@ -1,4 +1,4 @@
-# asset_manager.py
+# src\ui\asset_manager.py
 
 from pathlib import Path
 import pygame
@@ -7,8 +7,13 @@ import pygame
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 GRAPHICS_DIR = BASE_DIR / "graphics"
 
+# Typography
+UI_FONT_PATH = "../font/joystix monospace.otf"
+UI_FONT_SIZE = 18
+
 SCALEFACTOR = 2.0
 ASSETS = {}
+
 
 def import_image(relative_path):
     # Load single image file
@@ -47,3 +52,5 @@ def import_sprite_sheet(columns, rows, relative_path):
 def load_assets():
     # Load player single sprite or idle sprite
     ASSETS['player_idle'] = import_sprite_sheet(4,1,'Character/NinjaGreen/SeparateAnim/Idle.png')
+    ASSETS['ui_font'] = pygame.font.Font(UI_FONT_PATH, UI_FONT_SIZE)
+
