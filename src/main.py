@@ -2,12 +2,13 @@
 import sys
 import pygame
 from src.application.game_session import GameSession
+from src.combat.infrastructure.repositories.in_memory_enemy_repository import InMemoryEnemyRepository
+from src.combat.application.services.enemy_spawn_service import EnemySpawnService
 from src.combat.domain.model.Player import Player
 from src.ui.asset_manager import load_assets
 from src.ui.debug import debug
 from src.ui.level_view import LevelView
 from src.ui.shop_menu import ShopMenu
-
 
 class Game:
     def __init__(self) -> None:
@@ -23,7 +24,12 @@ class Game:
 
         # Instantiate domain models and application session
         player = Player(player_id=1, x=400.0, y=300.0, speed=250.0)
-        self.session = GameSession(player=player)
+        self.enemy_repo = InMemoryEnemyRepository()
+        self.spawn_service = EnemySpawnService(self.enemy_repo)
+        self.session = GameSession(player=player, enemy_repository=self.enemy_repo, enemy_spawn_service=self.spawn_service)
+
+        # Spawn an initial test enemy
+        self.spawn_service.spawn_slime(x=800.0, y=500.0)
 
         # Instantiate UI views
         self.shop_menu = ShopMenu(screen=self.screen, on_close=self.session.close_shop)
