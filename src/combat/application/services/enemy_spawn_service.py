@@ -14,8 +14,8 @@ class EnemySpawnService:
         enemy = Enemy(
             enemy_id=self._next_enemy_id,
             name="Slime",
-            hp=50,
-            max_hp=50,
+            hp=25,
+            max_hp=25,
             power=5,
             speed=80.0,
             x=x,

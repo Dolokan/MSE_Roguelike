@@ -2,28 +2,44 @@ import os
 import pytest
 import pygame
 
-from src.ui.asset_manager import load_assets, ASSETS
+os.environ["SDL_VIDEODRIVER"] = "dummy"
+os.environ["SDL_AUDIODRIVER"] = "dummy"
+
+from src.ui.asset_manager import ASSETS, load_assets
+
 
 @pytest.fixture(scope="module", autouse=True)
-def setup_pygame_display(): # Initialize pygame modules for testing
+def setup_pygame_display():
+    # Initialize headless pygame display for asset loading tests
     pygame.init()
     pygame.display.set_mode((1, 1))
     yield
     pygame.quit()
 
-def test_load_assets_populates_asset_dictionary():
+
+def test_load_assets_populates_all_required_sprites() -> None:
     # Execute asset loading
     load_assets()
 
-    # Verify player idle sprite exists in assets dictionary
+    # Verify player idle and directional walk sprite grids
     assert "player_idle" in ASSETS
+    assert len(ASSETS["player_idle"]) == 4
+    assert isinstance(ASSETS["player_idle"][0][0], pygame.Surface)
 
-    # Verify loaded asset contains valid pygame surfaces in grid structure
-    sprites = ASSETS["player_idle"]
-    assert isinstance(sprites, list)
-    assert len(sprites) == 4
+    assert "player_walk" in ASSETS
+    assert len(ASSETS["player_walk"]) == 4
+    assert len(ASSETS["player_walk"][0]) == 4
+    assert isinstance(ASSETS["player_walk"][0][0], pygame.Surface)
 
-    first_surface = sprites[0][0]
-    assert isinstance(first_surface, pygame.Surface)
-    assert first_surface.get_width() == 32
-    assert first_surface.get_height() == 32
+    # Verify enemy and orbiting chicken weapon sprite grids
+    assert "slime3" in ASSETS
+    assert len(ASSETS["slime3"]) == 4
+    assert isinstance(ASSETS["slime3"][0][0], pygame.Surface)
+
+    assert "chicken_weapon" in ASSETS
+    assert len(ASSETS["chicken_weapon"]) == 2
+    assert isinstance(ASSETS["chicken_weapon"][0], pygame.Surface)
+
+    # Verify level background and foreground surfaces
+    assert isinstance(ASSETS["level_background"], pygame.Surface)
+    assert isinstance(ASSETS["level_foreground"], pygame.Surface)

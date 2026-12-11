@@ -2,8 +2,10 @@
 import math
 from src.combat.application.services.enemy_spawn_service import EnemySpawnService
 from src.combat.domain.model.Player import Player
+from src.combat.domain.model.Weapon import Weapon
 from src.combat.domain.services.collision_service import CollisionService
 from src.combat.infrastructure.repositories.in_memory_enemy_repository import EnemyRepository
+from src.combat.infrastructure.repositories.in_memory_weapon_repository import WeaponRepository
 
 
 class GameSession:
@@ -12,26 +14,33 @@ class GameSession:
             player: Player,
             enemy_repository: EnemyRepository,
             enemy_spawn_service: EnemySpawnService,
+            weapon_repository: WeaponRepository,
             collision_service: CollisionService,
     ) -> None:
         self.player = player
         self.enemy_repository = enemy_repository
         self.enemy_spawn_service = enemy_spawn_service
+        self.weapon_repository = weapon_repository
         self.collision_service = collision_service
         self.is_paused = False
+
+        # Walkable arena boundaries for player clamping
+        self.arena_bounds = (64.0, 64.0, 1184.0, 624.0)
+        # Outer level edges so enemies emerge from underneath foreground trees
+        self.spawn_bounds = (0.0, 0.0, 1248.0, 688.0)
+
+        self.entity_size = 32.0
+        self.player_invulnerability_timer = 0.0
 
         # Auto-spawner configuration
         self.spawn_interval = 3.0
         self.spawn_timer = 0.0
         self.max_active_enemies = 15
 
-        # Walkable arena boundaries for player clamping
-        self.arena_bounds = (64.0, 64.0, 1184.0, 624.0)
-        # Outer level edges so enemies emerge from underneath foreground trees
-        self.spawn_bounds = (0.0, 0.0, 1248.0, 688.0)
-        self.entity_size = 32.0
-
-        self.player_invulnerability_timer = 0.0
+        # Orbiting weapon state
+        self.orbit_angle = 0.0
+        self.orbit_angular_speed = 3.5
+        self.enemy_hit_cooldowns: dict[int, float] = {}
 
     def toggle_pause(self) -> None:
         # Toggle paused state for shop overlay or debug shortcut
@@ -45,15 +54,36 @@ class GameSession:
         # Resume simulation after upgrade selection
         self.is_paused = False
 
+    def get_orbit_weapon_positions(self) -> list[tuple[Weapon, float, float]]:
+        # Compute current screen coordinates for all equipped orbiting weapons
+        weapons = self.weapon_repository.find_all()
+        if not weapons:
+            return []
+
+        positions: list[tuple[Weapon, float, float]] = []
+        for index, weapon in enumerate(weapons):
+            angle_offset = (2.0 * math.pi * index) / len(weapons)
+            angle = self.orbit_angle + angle_offset
+            weapon_x = self.player.x + math.cos(angle) * weapon.range
+            weapon_y = self.player.y + math.sin(angle) * weapon.range
+            positions.append((weapon, weapon_x, weapon_y))
+        return positions
+
+    def get_orbit_weapon_position(self, weapon: Weapon) -> tuple[float, float]:
+        # Compute single weapon coordinates using current orbit angle
+        orbit_x = self.player.x + math.cos(self.orbit_angle) * weapon.range
+        orbit_y = self.player.y + math.sin(self.orbit_angle) * weapon.range
+        return orbit_x, orbit_y
+
     def step(self, dt: float, move_dx: float, move_dy: float) -> None:
-        # Halt world simulation while shop menu is open
+        # Halt simulation while upgrade shop is open
         if self.is_paused:
             return
 
-        # Advance enemy spawn timer and spawn along arena edges
+        # Advance enemy spawn timer and spawn at outer level edge
         self.spawn_timer += dt
-        if self.spawn_timer >= self.spawn_interval:
-            self.spawn_timer -= self.spawn_interval
+        if self.spawn_timer + 1e-9 >= self.spawn_interval:
+            self.spawn_timer = max(0.0, self.spawn_timer - self.spawn_interval)
             if len(self.enemy_repository.find_all_active()) < self.max_active_enemies:
                 self.enemy_spawn_service.spawn_slime_at_arena_edge(self.spawn_bounds)
 
@@ -61,22 +91,52 @@ class GameSession:
         if self.player_invulnerability_timer > 0.0:
             self.player_invulnerability_timer = max(0.0, self.player_invulnerability_timer - dt)
 
-        # Move player and clamp inside arena bounds
+        # Move player and clamp inside inner tree border
         self.player.move(move_dx, move_dy, dt)
         min_x, min_y, max_x, max_y = self.arena_bounds
         self.player.x = max(min_x, min(self.player.x, max_x))
         self.player.y = max(min_y, min(self.player.y, max_y))
 
-        # Move active enemies and check collisions with player
+        # Move active enemies toward player and check contact damage
         for enemy in self.enemy_repository.find_all_active():
             dir_x = self.player.x - enemy.x
             dir_y = self.player.y - enemy.y
             distance = math.hypot(dir_x, dir_y)
-            if distance > 8:
+            if distance > 0:
                 enemy.move(dir_x / distance, dir_y / distance, dt)
 
             if self._rects_overlap(self.player.x, self.player.y, enemy.x, enemy.y):
                 self._on_enemy_hit_player(enemy)
+
+        # Update orbiting weapons and apply damage on enemy contact
+        self._update_orbiting_weapons(dt)
+
+    def _update_orbiting_weapons(self, dt: float) -> None:
+        # Tick down per-enemy hit cooldowns
+        for enemy_id in list(self.enemy_hit_cooldowns.keys()):
+            remaining = self.enemy_hit_cooldowns[enemy_id] - dt
+            if remaining <= 0.0:
+                del self.enemy_hit_cooldowns[enemy_id]
+            else:
+                self.enemy_hit_cooldowns[enemy_id] = remaining
+
+        weapons = self.weapon_repository.find_all()
+        if not weapons:
+            return
+
+        # Advance shared orbit angle
+        self.orbit_angle = (self.orbit_angle + self.orbit_angular_speed * dt) % (2.0 * math.pi)
+
+        active_enemies = self.enemy_repository.find_all_active()
+        for _, weapon_x, weapon_y in self.get_orbit_weapon_positions():
+            for enemy in active_enemies:
+                if enemy.enemy_id in self.enemy_hit_cooldowns:
+                    continue
+                if self._rects_overlap(weapon_x, weapon_y, enemy.x, enemy.y):
+                    # Apply damage using first weapon power and start hit cooldown
+                    weapon = weapons[0]
+                    self.collision_service.process_weapon_enemy_collision(weapon.power, enemy)
+                    self.enemy_hit_cooldowns[enemy.enemy_id] = weapon.attack_cooldown
 
     def _rects_overlap(self, ax: float, ay: float, bx: float, by: float) -> bool:
         # Axis-aligned bounding box overlap check without pygame dependency

@@ -1,9 +1,64 @@
 # src\tests\combat\domain\test_game_session.py
+import math
 from src.application.game_session import GameSession
 from src.combat.application.services.enemy_spawn_service import EnemySpawnService
 from src.combat.domain.model.Player import Player
+from src.combat.domain.model.Weapon import Weapon
 from src.combat.domain.services.collision_service import CollisionService
 from src.combat.infrastructure.repositories.in_memory_enemy_repository import InMemoryEnemyRepository
+from src.combat.infrastructure.repositories.in_memory_weapon_repository import InMemoryWeaponRepository
+
+
+def create_test_session(player_x: float = 400.0, player_y: float = 300.0) -> GameSession:
+    # Wire domain repositories and services for headless simulation
+    player = Player(player_id=1, x=player_x, y=player_y, speed=200.0, hp=100, max_hp=100, armor=0)
+    enemy_repo = InMemoryEnemyRepository()
+    spawn_service = EnemySpawnService(enemy_repo)
+    weapon_repo = InMemoryWeaponRepository()
+    collision_service = CollisionService()
+    return GameSession(
+        player=player,
+        enemy_repository=enemy_repo,
+        enemy_spawn_service=spawn_service,
+        weapon_repository=weapon_repo,
+        collision_service=collision_service,
+    )
+
+
+def test_orbiting_weapon_moves_along_circle_around_player() -> None:
+    # Arrange player with an orbiting weapon at fixed radius
+    session = create_test_session(player_x=400.0, player_y=300.0)
+    weapon = Weapon(weapon_id=1, name="Orbit_Chicken", power=25, range=80, attack_cooldown=0.5)
+    session.weapon_repository.save(weapon)
+
+    start_x, start_y = session.get_orbit_weapon_position(weapon)
+
+    # Act advance simulation by several frames
+    for _ in range(15):
+        session.step(dt=1 / 60, move_dx=0.0, move_dy=0.0)
+
+    end_x, end_y = session.get_orbit_weapon_position(weapon)
+
+    # Assert weapon moved while maintaining constant distance to player
+    assert (end_x, end_y) != (start_x, start_y)
+    distance_to_player = math.hypot(end_x - session.player.x, end_y - session.player.y)
+    assert math.isclose(distance_to_player, weapon.range, rel_tol=1e-5)
+
+
+def test_orbiting_weapon_defeats_enemy_and_removes_from_active_list() -> None:
+    # Arrange lethal weapon hitting a slime on its orbit
+    session = create_test_session(player_x=400.0, player_y=300.0)
+    weapon = Weapon(weapon_id=1, name="Orbit_Chicken", power=50, range=80, attack_cooldown=0.5)
+    session.weapon_repository.save(weapon)
+    slime = session.enemy_spawn_service.spawn_slime(x=480.0, y=300.0)
+
+    # Act simulate single frame collision
+    session.step(dt=1 / 60, move_dx=0.0, move_dy=0.0)
+
+    # Assert enemy hp drops to zero and repository no longer lists it as active
+    assert slime.hp == 0
+    assert session.enemy_repository.find_all_active() == []
+
 
 def test_auto_spawner_creates_enemies_over_time() -> None:
     # Arrange session without initial enemies and three second spawn interval
@@ -36,20 +91,6 @@ def test_auto_spawner_respects_max_active_enemies() -> None:
 
     # Assert active enemy count does not exceed configured cap
     assert len(session.enemy_repository.find_all_active()) == 3
-
-
-def create_test_session(player_x: float = 400.0, player_y: float = 300.0) -> GameSession:
-    # Helper to wire domain repositories and services for headless simulation
-    player = Player(player_id=1, x=player_x, y=player_y, speed=200.0, hp=100, max_hp=100, armor=0)
-    enemy_repo = InMemoryEnemyRepository()
-    spawn_service = EnemySpawnService(enemy_repo)
-    collision_service = CollisionService()
-    return GameSession(
-        player=player,
-        enemy_repository=enemy_repo,
-        enemy_spawn_service=spawn_service,
-        collision_service=collision_service,
-    )
 
 
 def test_player_movement_is_clamped_to_arena_boundaries() -> None:

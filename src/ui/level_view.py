@@ -3,7 +3,9 @@ from src.application.game_session import GameSession
 from src.ui.asset_manager import ASSETS
 from src.ui.enemy_sprite import EnemySprite
 from src.ui.hud import HUD
+from src.ui.player_sprite import PlayerSprite
 from src.ui.shop_menu import ShopMenu
+from src.ui.weapon_sprite import WeaponSprite
 
 
 class LevelView:
@@ -12,7 +14,13 @@ class LevelView:
         self.session = session
         self.shop_menu = shop_menu
         self.hud = HUD(screen)
+        self.player_sprite = PlayerSprite(session.player)
         self.enemy_sprites = pygame.sprite.Group()
+        self.weapon_sprites: dict[int, WeaponSprite] = {}
+
+    def update_player_direction(self, move_dx: float, move_dy: float) -> None:
+        # Forward movement input vector to player sprite animation controller
+        self.player_sprite.update_state(move_dx, move_dy)
 
     def _sync_enemy_sprites(self) -> None:
         # Retrieve active enemies from domain repository
@@ -29,6 +37,22 @@ class LevelView:
         for enemy in active_enemies:
             if enemy.enemy_id not in existing_ids:
                 self.enemy_sprites.add(EnemySprite(enemy))
+
+    def _sync_and_draw_weapons(self) -> None:
+        # Sync weapon sprites with orbiting weapon positions from session
+        orbit_positions = self.session.get_orbit_weapon_positions()
+        active_weapon_ids = {weapon.weapon_id for weapon, _, _ in orbit_positions}
+
+        for weapon_id in list(self.weapon_sprites.keys()):
+            if weapon_id not in active_weapon_ids:
+                del self.weapon_sprites[weapon_id]
+
+        for weapon, wx, wy in orbit_positions:
+            if weapon.weapon_id not in self.weapon_sprites:
+                self.weapon_sprites[weapon.weapon_id] = WeaponSprite()
+            sprite = self.weapon_sprites[weapon.weapon_id]
+            sprite.update_position(wx, wy)
+            self.screen.blit(sprite.image, sprite.rect)
 
     def _draw_debug_hitboxes(self) -> None:
         # Visualize arena boundary and entity collision boxes when debug mode is active
@@ -49,6 +73,10 @@ class LevelView:
             enemy_rect = pygame.Rect(int(enemy.x), int(enemy.y), size, size)
             pygame.draw.rect(self.screen, (255, 50, 50), enemy_rect, 2)
 
+        for _, wx, wy in self.session.get_orbit_weapon_positions():
+            weapon_rect = pygame.Rect(int(wx), int(wy), size, size)
+            pygame.draw.rect(self.screen, (50, 150, 255), weapon_rect, 2)
+
     def render(self, debug_mode: bool = False) -> None:
         # Draw world background
         self.screen.blit(ASSETS["level_background"], (0, 0))
@@ -58,10 +86,13 @@ class LevelView:
         self.enemy_sprites.update()
         self.enemy_sprites.draw(self.screen)
 
-        # Draw player sprite at current domain coordinates
-        player_surface = ASSETS["player_idle"][0][0]
-        player_pos = (int(self.session.player.x), int(self.session.player.y))
-        self.screen.blit(player_surface, player_pos)
+        # Update and draw animated player sprite
+        if not self.session.is_paused:
+            self.player_sprite.update()
+        self.screen.blit(self.player_sprite.image, self.player_sprite.rect)
+
+        # Draw orbiting weapon sprites
+        self._sync_and_draw_weapons()
 
         # Draw world foreground
         self.screen.blit(ASSETS["level_foreground"], (0, 0))

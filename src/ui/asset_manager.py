@@ -16,6 +16,9 @@ ASSETS = {}
 def load_assets():
     # Load player idle animation frames
     ASSETS['player_idle'] = import_sprite_sheet(4, 1, 'Character/NinjaGreen/SeparateAnim/Idle.png')
+    # Load player directional walk frames
+    ASSETS["player_walk"] = import_sprite_sheet(4, 4, "Character/NinjaGreen/SeparateAnim/Walk.png")
+
     # Load slime enemy animation frames
     ASSETS['slime3'] = import_sprite_sheet(4, 4, 'Monster/Slime3/Slime3.png')
     # Background Images
@@ -24,11 +27,20 @@ def load_assets():
     # Typography
     ASSETS['ui_font'] = pygame.font.Font(UI_FONT_PATH, UI_FONT_SIZE)
 
+    # Load orbiting chicken weapon frames as flat animation list
+    ASSETS["chicken_weapon"] = import_animation_frames(2, 1, "Animal/Chicken/SpriteSheetWhite.png")
+
+
+def import_animation_frames(columns: int, rows: int, relative_path: str) -> list[pygame.Surface]:
+    # Flatten a sprite sheet grid into a single sequential list of frames
+    grid = import_sprite_sheet(columns, rows, relative_path)
+    return [frame for column in grid for frame in column]
 def import_image(relative_path):
     # Load single image file
     full_path = GRAPHICS_DIR / relative_path
     img_surf = pygame.image.load(str(full_path)).convert_alpha()
     return pygame.transform.scale_by(img_surf, SCALEFACTOR)
+
 
 def import_sprite_sheet(columns, rows, relative_path):
     '''imports sprite sheet as 2-dimensional list'''

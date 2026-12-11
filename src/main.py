@@ -2,6 +2,8 @@
 import sys
 import pygame
 from src.application.game_session import GameSession
+from src.combat.domain.model.Weapon import Weapon
+from src.combat.infrastructure.repositories.in_memory_weapon_repository import InMemoryWeaponRepository
 from src.combat.infrastructure.repositories.in_memory_enemy_repository import InMemoryEnemyRepository
 from src.combat.application.services.enemy_spawn_service import EnemySpawnService
 from src.combat.domain.services.collision_service import CollisionService
@@ -27,11 +29,16 @@ class Game:
         player = Player(player_id=1, x=400.0, y=300.0, speed=250.0)
         self.enemy_repo = InMemoryEnemyRepository()
         self.spawn_service = EnemySpawnService(self.enemy_repo)
+        self.weapon_repo = InMemoryWeaponRepository()
+        self.weapon_repo.save(
+            Weapon(weapon_id=1, name="Orbit_Chicken", power=25, range=85, attack_cooldown=0.5)
+        )
         self.collision_service = CollisionService()
         self.session = GameSession(
             player=player,
             enemy_repository=self.enemy_repo,
             enemy_spawn_service=self.spawn_service,
+            weapon_repository=self.weapon_repo,
             collision_service=self.collision_service)
 
         # Spawn an initial test enemy
@@ -66,6 +73,7 @@ class Game:
                 keys = pygame.key.get_pressed()
                 dx = float((keys[pygame.K_d] or keys[pygame.K_RIGHT]) - (keys[pygame.K_a] or keys[pygame.K_LEFT]))
                 dy = float((keys[pygame.K_s] or keys[pygame.K_DOWN]) - (keys[pygame.K_w] or keys[pygame.K_UP]))
+                self.level_view.update_player_direction(dx, dy)
                 self.session.step(dt, dx, dy)
 
             # Render current frame

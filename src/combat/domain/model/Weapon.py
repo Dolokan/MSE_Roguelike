@@ -1,3 +1,4 @@
+# src\combat\domain\model\Weapon.py
 from dataclasses import dataclass
 
 @dataclass
