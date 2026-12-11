@@ -20,9 +20,17 @@ class GameSession:
         self.collision_service = collision_service
         self.is_paused = False
 
-        # Arena boundaries matching the inner edge of the foreground trees
+        # Auto-spawner configuration
+        self.spawn_interval = 3.0
+        self.spawn_timer = 0.0
+        self.max_active_enemies = 15
+
+        # Walkable arena boundaries for player clamping
         self.arena_bounds = (64.0, 64.0, 1184.0, 624.0)
+        # Outer level edges so enemies emerge from underneath foreground trees
+        self.spawn_bounds = (0.0, 0.0, 1248.0, 688.0)
         self.entity_size = 32.0
+
         self.player_invulnerability_timer = 0.0
 
     def toggle_pause(self) -> None:
@@ -41,6 +49,13 @@ class GameSession:
         # Halt world simulation while shop menu is open
         if self.is_paused:
             return
+
+        # Advance enemy spawn timer and spawn along arena edges
+        self.spawn_timer += dt
+        if self.spawn_timer >= self.spawn_interval:
+            self.spawn_timer -= self.spawn_interval
+            if len(self.enemy_repository.find_all_active()) < self.max_active_enemies:
+                self.enemy_spawn_service.spawn_slime_at_arena_edge(self.spawn_bounds)
 
         # Decrease player invulnerability cooldown
         if self.player_invulnerability_timer > 0.0:

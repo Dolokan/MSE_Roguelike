@@ -5,6 +5,38 @@ from src.combat.domain.model.Player import Player
 from src.combat.domain.services.collision_service import CollisionService
 from src.combat.infrastructure.repositories.in_memory_enemy_repository import InMemoryEnemyRepository
 
+def test_auto_spawner_creates_enemies_over_time() -> None:
+    # Arrange session without initial enemies and three second spawn interval
+    session = create_test_session(player_x=640.0, player_y=360.0)
+    session.spawn_interval = 3.0
+
+    # Act simulate six seconds of gameplay
+    # Add one frame extra to account for floating point inaccuracies
+    for _ in range(361):
+        session.step(dt=1 / 60, move_dx=0.0, move_dy=0.0)
+
+    # Assert two enemies were spawned within arena bounds
+    active_enemies = session.enemy_repository.find_all_active()
+    assert len(active_enemies) == 2
+    min_x, min_y, max_x, max_y = session.spawn_bounds
+    for enemy in active_enemies:
+        assert min_x <= enemy.x <= max_x
+        assert min_y <= enemy.y <= max_y
+
+
+def test_auto_spawner_respects_max_active_enemies() -> None:
+    # Arrange session with low enemy cap and short spawn interval
+    session = create_test_session()
+    session.spawn_interval = 1.0
+    session.max_active_enemies = 3
+
+    # Act simulate ten seconds of gameplay
+    for _ in range(600):
+        session.step(dt=1 / 60, move_dx=0.0, move_dy=0.0)
+
+    # Assert active enemy count does not exceed configured cap
+    assert len(session.enemy_repository.find_all_active()) == 3
+
 
 def create_test_session(player_x: float = 400.0, player_y: float = 300.0) -> GameSession:
     # Helper to wire domain repositories and services for headless simulation
