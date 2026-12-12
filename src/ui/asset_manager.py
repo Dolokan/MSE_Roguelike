@@ -30,6 +30,9 @@ def load_assets():
     # Load orbiting chicken weapon frames as flat animation list
     ASSETS["chicken_weapon"] = import_animation_frames(2, 1, "Animal/Chicken/SpriteSheetWhite.png")
 
+    # Load collectible XP gem image
+    ASSETS["xp_gem"] = import_image("Items/Resource/GemPurple.png")
+
 
 def import_animation_frames(columns: int, rows: int, relative_path: str) -> list[pygame.Surface]:
     # Flatten a sprite sheet grid into a single sequential list of frames

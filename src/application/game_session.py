@@ -3,9 +3,12 @@ import math
 from src.combat.application.services.enemy_spawn_service import EnemySpawnService
 from src.combat.domain.model.Player import Player
 from src.combat.domain.model.Weapon import Weapon
+from src.combat.domain.model.XPObject import XPObject
 from src.combat.domain.services.collision_service import CollisionService
+from src.combat.infrastructure.repositories import XPObjectRepository
 from src.combat.infrastructure.repositories.in_memory_enemy_repository import EnemyRepository
 from src.combat.infrastructure.repositories.in_memory_weapon_repository import WeaponRepository
+from src.progression.domain.xp_progression import XPProgression
 
 
 class GameSession:
@@ -16,7 +19,12 @@ class GameSession:
             enemy_spawn_service: EnemySpawnService,
             weapon_repository: WeaponRepository,
             collision_service: CollisionService,
+            xp_object_repository: XPObjectRepository,
+            xp_progression: XPProgression
     ) -> None:
+        self._next_xp_id = 0
+        self.xp_object_repository = xp_object_repository
+        self.xp_progression = xp_progression
         self.player = player
         self.enemy_repository = enemy_repository
         self.enemy_spawn_service = enemy_spawn_service
@@ -97,6 +105,9 @@ class GameSession:
         self.player.x = max(min_x, min(self.player.x, max_x))
         self.player.y = max(min_y, min(self.player.y, max_y))
 
+        # Collect XP gems in range of the player
+        self._collect_nearby_xp()
+
         # Move active enemies toward player and check contact damage
         for enemy in self.enemy_repository.find_all_active():
             dir_x = self.player.x - enemy.x
@@ -133,10 +144,11 @@ class GameSession:
                 if enemy.enemy_id in self.enemy_hit_cooldowns:
                     continue
                 if self._rects_overlap(weapon_x, weapon_y, enemy.x, enemy.y):
-                    # Apply damage using first weapon power and start hit cooldown
                     weapon = weapons[0]
-                    self.collision_service.process_weapon_enemy_collision(weapon.power, enemy)
+                    enemy_died = self.collision_service.process_weapon_enemy_collision(weapon.power, enemy)
                     self.enemy_hit_cooldowns[enemy.enemy_id] = weapon.attack_cooldown
+                    if enemy_died:
+                        self._drop_xp_at(enemy.x, enemy.y, value=25)
 
     def _rects_overlap(self, ax: float, ay: float, bx: float, by: float) -> bool:
         # Axis-aligned bounding box overlap check without pygame dependency
@@ -150,3 +162,24 @@ class GameSession:
 
         self.collision_service.process_enemy_player_collision(enemy, self.player)
         self.player_invulnerability_timer = 0.5
+
+    def _drop_xp_at(self, x: float, y: float, value: int = 25) -> XPObject:
+        # Spawn a collectible XP object where an enemy was defeated
+        xp_obj = XPObject(
+            xp_object_id=self._next_xp_id,
+            xp_value=value,
+            x=x,
+            y=y,
+        )
+        self._next_xp_id += 1
+        self.xp_object_repository.save(xp_obj)
+        return xp_obj
+
+    def _collect_nearby_xp(self) -> None:
+        # Collect active XP objects overlapping with the player hitbox
+        for xp_obj in self.xp_object_repository.find_all_active():
+            if self._rects_overlap(self.player.x, self.player.y, xp_obj.x, xp_obj.y):
+                xp_obj.collect()
+                level_up_events = self.xp_progression.add_xp(xp_obj.xp_value)
+                if level_up_events:
+                    self.open_shop()

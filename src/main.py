@@ -3,11 +3,13 @@ import sys
 import pygame
 from src.application.game_session import GameSession
 from src.combat.domain.model.Weapon import Weapon
+from src.combat.infrastructure.repositories import InMemoryXPObjectRepository
 from src.combat.infrastructure.repositories.in_memory_weapon_repository import InMemoryWeaponRepository
 from src.combat.infrastructure.repositories.in_memory_enemy_repository import InMemoryEnemyRepository
 from src.combat.application.services.enemy_spawn_service import EnemySpawnService
 from src.combat.domain.services.collision_service import CollisionService
 from src.combat.domain.model.Player import Player
+from src.progression.domain.xp_progression import XPProgression
 from src.ui.asset_manager import load_assets
 from src.ui.debug import debug
 from src.ui.level_view import LevelView
@@ -34,12 +36,17 @@ class Game:
             Weapon(weapon_id=1, name="Orbit_Chicken", power=25, range=85, attack_cooldown=0.5)
         )
         self.collision_service = CollisionService()
+        self.xp_object_repository = InMemoryXPObjectRepository()
+        self.xp_progression = XPProgression()
         self.session = GameSession(
             player=player,
             enemy_repository=self.enemy_repo,
             enemy_spawn_service=self.spawn_service,
             weapon_repository=self.weapon_repo,
-            collision_service=self.collision_service)
+            collision_service=self.collision_service,
+            xp_object_repository=self.xp_object_repository,
+            xp_progression=self.xp_progression
+        )
 
         # Spawn an initial test enemy
         self.spawn_service.spawn_slime_at_arena_edge(self.session.spawn_bounds)

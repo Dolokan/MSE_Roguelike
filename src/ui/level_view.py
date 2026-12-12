@@ -6,6 +6,7 @@ from src.ui.hud import HUD
 from src.ui.player_sprite import PlayerSprite
 from src.ui.shop_menu import ShopMenu
 from src.ui.weapon_sprite import WeaponSprite
+from src.ui.xp_object_sprite import XPObjectSprite
 
 
 class LevelView:
@@ -17,6 +18,7 @@ class LevelView:
         self.player_sprite = PlayerSprite(session.player)
         self.enemy_sprites = pygame.sprite.Group()
         self.weapon_sprites: dict[int, WeaponSprite] = {}
+        self.xp_sprites = pygame.sprite.Group()
 
     def update_player_direction(self, move_dx: float, move_dy: float) -> None:
         # Forward movement input vector to player sprite animation controller
@@ -54,6 +56,22 @@ class LevelView:
             sprite.update_position(wx, wy)
             self.screen.blit(sprite.image, sprite.rect)
 
+    def _sync_and_draw_xp_objects(self) -> None:
+        # Sync XP gem sprites with active XP objects in repository
+        active_xp = self.session.xp_object_repository.find_all_active()
+        active_ids = {xp.xp_object_id for xp in active_xp}
+
+        for sprite in list(self.xp_sprites):
+            if sprite.xp_object.xp_object_id not in active_ids:
+                sprite.kill()
+
+        existing_ids = {sprite.xp_object.xp_object_id for sprite in self.xp_sprites}
+        for xp_obj in active_xp:
+            if xp_obj.xp_object_id not in existing_ids:
+                self.xp_sprites.add(XPObjectSprite(xp_obj))
+
+        self.xp_sprites.draw(self.screen)
+
     def _draw_debug_hitboxes(self) -> None:
         # Visualize arena boundary and entity collision boxes when debug mode is active
         size = int(self.session.entity_size)
@@ -81,6 +99,9 @@ class LevelView:
         # Draw world background
         self.screen.blit(ASSETS["level_background"], (0, 0))
 
+        # Objects on floor
+        self._sync_and_draw_xp_objects()
+
         # Sync and draw enemy sprites
         self._sync_enemy_sprites()
         self.enemy_sprites.update()
@@ -102,7 +123,7 @@ class LevelView:
             self._draw_debug_hitboxes()
 
         # Draw HUD bars
-        self.hud.display(self.session.player)
+        self.hud.display(self.session)
 
         # Render shop overlay on top when session is paused
         if self.session.is_paused:
