@@ -44,3 +44,7 @@ def test_load_assets_populates_all_required_sprites() -> None:
     # Verify level background and foreground surfaces
     assert isinstance(ASSETS["level_background"], pygame.Surface)
     assert isinstance(ASSETS["level_foreground"], pygame.Surface)
+
+    # Verify collectible XP gem surface
+    assert "xp_gem" in ASSETS
+    assert isinstance(ASSETS["xp_gem"], pygame.Surface)
