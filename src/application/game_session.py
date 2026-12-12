@@ -31,6 +31,7 @@ class GameSession:
         self.weapon_repository = weapon_repository
         self.collision_service = collision_service
         self.is_paused = False
+        self.is_game_over = False
 
         # Walkable arena boundaries for player clamping
         self.arena_bounds = (64.0, 64.0, 1184.0, 624.0)
@@ -84,8 +85,8 @@ class GameSession:
         return orbit_x, orbit_y
 
     def step(self, dt: float, move_dx: float, move_dy: float) -> None:
-        # Halt simulation while upgrade shop is open
-        if self.is_paused:
+        # Halt simulation while upgrade shop is open or run has ended
+        if self.is_paused or self.is_game_over:
             return
 
         # Advance enemy spawn timer and spawn at outer level edge
@@ -160,8 +161,10 @@ class GameSession:
         if self.player_invulnerability_timer > 0.0:
             return
 
-        self.collision_service.process_enemy_player_collision(enemy, self.player)
+        player_died = self.collision_service.process_enemy_player_collision(enemy, self.player)
         self.player_invulnerability_timer = 0.5
+        if player_died or self.player.hp <= 0:
+            self.is_game_over = True
 
     def _drop_xp_at(self, x: float, y: float, value: int = 25) -> XPObject:
         # Spawn a collectible XP object where an enemy was defeated

@@ -2,6 +2,7 @@ import pygame
 from src.application.game_session import GameSession
 from src.ui.asset_manager import ASSETS
 from src.ui.enemy_sprite import EnemySprite
+from src.ui.game_over_menu import GameOverMenu
 from src.ui.hud import HUD
 from src.ui.player_sprite import PlayerSprite
 from src.ui.shop_menu import ShopMenu
@@ -10,10 +11,11 @@ from src.ui.xp_object_sprite import XPObjectSprite
 
 
 class LevelView:
-    def __init__(self, screen: pygame.Surface, session: GameSession, shop_menu: ShopMenu) -> None:
+    def __init__(self, screen: pygame.Surface, session: GameSession, shop_menu: ShopMenu, game_over_menu: GameOverMenu) -> None:
         self.screen = screen
         self.session = session
         self.shop_menu = shop_menu
+        self.game_over_menu = game_over_menu
         self.hud = HUD(screen)
         self.player_sprite = PlayerSprite(session.player)
         self.enemy_sprites = pygame.sprite.Group()
@@ -126,5 +128,7 @@ class LevelView:
         self.hud.display(self.session)
 
         # Render shop overlay on top when session is paused
-        if self.session.is_paused:
+        if self.session.is_game_over:
+            self.game_over_menu.display(self.session.xp_progression.level)
+        elif self.session.is_paused:
             self.shop_menu.display()

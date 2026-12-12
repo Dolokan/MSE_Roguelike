@@ -2,18 +2,20 @@
 import sys
 import pygame
 from src.application.game_session import GameSession
-from src.combat.domain.model.Weapon import Weapon
-from src.combat.infrastructure.repositories import InMemoryXPObjectRepository
-from src.combat.infrastructure.repositories.in_memory_weapon_repository import InMemoryWeaponRepository
-from src.combat.infrastructure.repositories.in_memory_enemy_repository import InMemoryEnemyRepository
 from src.combat.application.services.enemy_spawn_service import EnemySpawnService
-from src.combat.domain.services.collision_service import CollisionService
 from src.combat.domain.model.Player import Player
+from src.combat.domain.model.Weapon import Weapon
+from src.combat.domain.services.collision_service import CollisionService
+from src.combat.infrastructure.repositories.in_memory_enemy_repository import InMemoryEnemyRepository
+from src.combat.infrastructure.repositories.in_memory_weapon_repository import InMemoryWeaponRepository
+from src.combat.infrastructure.repositories.in_memory_xp_object_repository import InMemoryXPObjectRepository
 from src.progression.domain.xp_progression import XPProgression
 from src.ui.asset_manager import load_assets
 from src.ui.debug import debug
+from src.ui.game_over_menu import GameOverMenu
 from src.ui.level_view import LevelView
 from src.ui.shop_menu import ShopMenu
+
 
 class Game:
     def __init__(self) -> None:
@@ -27,13 +29,22 @@ class Game:
         # Load graphic assets into memory
         load_assets()
 
-        # Instantiate domain models and application session
+        # Initialize game session and UI views
+        self._reset_game()
+
+    def _quit_game(self) -> None:
+        # Cleanly shut down pygame and exit application
+        pygame.quit()
+        sys.exit()
+
+    def _reset_game(self) -> None:
+        # Re-instantiate fresh domain models, repositories, session, and UI views
         player = Player(player_id=1, x=400.0, y=300.0, speed=250.0)
         self.enemy_repo = InMemoryEnemyRepository()
         self.spawn_service = EnemySpawnService(self.enemy_repo)
         self.weapon_repo = InMemoryWeaponRepository()
         self.weapon_repo.save(
-            Weapon(weapon_id=1, name="Orbit_Chicken", power=25, range=85, attack_cooldown=0.5)
+            Weapon(weapon_id=1, name="Orbit_Chicken", power=50, range=85, attack_cooldown=0.5)
         )
         self.collision_service = CollisionService()
         self.xp_object_repository = InMemoryXPObjectRepository()
@@ -45,15 +56,25 @@ class Game:
             weapon_repository=self.weapon_repo,
             collision_service=self.collision_service,
             xp_object_repository=self.xp_object_repository,
-            xp_progression=self.xp_progression
+            xp_progression=self.xp_progression,
         )
 
         # Spawn an initial test enemy
         self.spawn_service.spawn_slime_at_arena_edge(self.session.spawn_bounds)
 
-        # Instantiate UI views
+        # Instantiate UI views with callbacks
         self.shop_menu = ShopMenu(screen=self.screen, on_close=self.session.close_shop)
-        self.level_view = LevelView(screen=self.screen, session=self.session, shop_menu=self.shop_menu)
+        self.game_over_menu = GameOverMenu(
+            screen=self.screen,
+            on_restart=self._reset_game,
+            on_quit=self._quit_game,
+        )
+        self.level_view = LevelView(
+            screen=self.screen,
+            session=self.session,
+            shop_menu=self.shop_menu,
+            game_over_menu=self.game_over_menu,
+        )
 
     def run(self) -> None:
         # Main pygame loop
@@ -61,20 +82,21 @@ class Game:
             events = pygame.event.get()
             for event in events:
                 if event.type == pygame.QUIT:
-                    pygame.quit()
-                    sys.exit()
+                    self._quit_game()
                 if event.type == pygame.KEYDOWN:
                     if event.key == pygame.K_F2:
                         self.debug_mode = not self.debug_mode
                         print(f"[INFO] Debug Mode: {self.debug_mode}")
-                    if event.key == pygame.K_m:
+                    if event.key == pygame.K_m and not self.session.is_game_over:
                         self.session.toggle_pause()
 
             # Compute delta time in seconds
             dt = self.clock.tick(60) / 1000.0
 
-            # Route input depending on pause state
-            if self.session.is_paused:
+            # Route input depending on game over and pause state
+            if self.session.is_game_over:
+                self.game_over_menu.handle_input(events)
+            elif self.session.is_paused:
                 self.shop_menu.handle_input(events)
             else:
                 keys = pygame.key.get_pressed()
