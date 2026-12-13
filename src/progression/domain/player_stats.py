@@ -1,4 +1,4 @@
-
+# src/progression/domain/player_stats.py
 from dataclasses import dataclass
 
 from src.progression.domain.inventory import Inventory
