@@ -1,3 +1,4 @@
+# src\combat\domain\model\XPObject.py
 from dataclasses import dataclass
 
 @dataclass

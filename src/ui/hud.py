@@ -1,5 +1,7 @@
 # src\ui\hud.py
 import pygame
+
+from src.application.game_session import GameSession
 from src.combat.domain.model.Player import Player
 from src.ui.asset_manager import ASSETS
 from src.ui.ui_config import (
@@ -24,7 +26,7 @@ class HUD:
         # Wide Vampire-Survivors-style XP bar across the top
         self.xp_bar_rect = pygame.Rect(margin, 12, screen_width - (margin * 2), BAR_HEIGHT)
 
-        # Compact health bar aligned to the top-right below the XP bar
+        # Compact health bar aligned to the top-left below the XP bar
         self.health_bar_rect = pygame.Rect(
             margin,
             self.xp_bar_rect.bottom + 10,
@@ -51,17 +53,14 @@ class HUD:
         pygame.draw.rect(self.screen, fill_color, fill_rect)
         pygame.draw.rect(self.screen, UI_BORDER_COLOR, bg_rect, 2)
 
-    def display(self, player: Player) -> None:
-        # Read optional progression attributes safely until XPProgression is wired
-        current_xp = getattr(player, "xp", 0)
-        required_xp = getattr(player, "xp_to_next_level", 100)
-        level = getattr(player, "level", 1)
+    def display(self, session: GameSession) -> None:
+        # Read current XP progress directly from domain XPProgression
+        progression = session.xp_progression
+        self._draw_bar(progression.xp, progression.xp_threshold, self.xp_bar_rect, ENERGY_COLOR)
 
-        # Render top XP bar and level label
-        self._draw_bar(current_xp, required_xp, self.xp_bar_rect, ENERGY_COLOR)
-        level_surf = self.font.render(f"LVL {level}", True, TEXT_COLOR)
-        level_rect = level_surf.get_rect(midleft=(self.xp_bar_rect.left+8, self.xp_bar_rect.centery))
+        level_surf = self.font.render(f"LVL {progression.level}", True, TEXT_COLOR)
+        level_rect = level_surf.get_rect(center=self.xp_bar_rect.center)
         self.screen.blit(level_surf, level_rect)
 
         # Render compact health bar below the XP bar on the left
-        self._draw_bar(player.hp, player.max_hp, self.health_bar_rect, HEALTH_COLOR)
+        self._draw_bar(session.player.hp, session.player.max_hp, self.health_bar_rect, HEALTH_COLOR)
