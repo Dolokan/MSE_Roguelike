@@ -29,13 +29,13 @@ class Game:
         self.spawn_service = EnemySpawnService(self.enemy_repo)
         self.collision_service = CollisionService()
         self.session = GameSession(
-        player=player,
-        enemy_repository=self.enemy_repo,
-        enemy_spawn_service=self.spawn_service,
-        collision_service=self.collision_service)
+            player=player,
+            enemy_repository=self.enemy_repo,
+            enemy_spawn_service=self.spawn_service,
+            collision_service=self.collision_service)
 
         # Spawn an initial test enemy
-        self.spawn_service.spawn_slime(x=800.0, y=500.0)
+        self.spawn_service.spawn_slime_at_arena_edge(self.session.spawn_bounds)
 
         # Instantiate UI views
         self.shop_menu = ShopMenu(screen=self.screen, on_close=self.session.close_shop)
@@ -69,7 +69,7 @@ class Game:
                 self.session.step(dt, dx, dy)
 
             # Render current frame
-            self.level_view.render()
+            self.level_view.render(debug_mode=self.debug_mode)
 
             if self.debug_mode:
                 debug_x = self.screen.get_size()[0] - 100
