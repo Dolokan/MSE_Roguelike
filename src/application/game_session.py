@@ -9,6 +9,7 @@ from src.combat.infrastructure.repositories import XPObjectRepository
 from src.combat.infrastructure.repositories.in_memory_enemy_repository import EnemyRepository
 from src.combat.infrastructure.repositories.in_memory_weapon_repository import WeaponRepository
 from src.progression.domain.xp_progression import XPProgression
+from functools import reduce
 
 
 class GameSession:
@@ -124,13 +125,22 @@ class GameSession:
         self._update_orbiting_weapons(dt)
 
     def _update_orbiting_weapons(self, dt: float) -> None:
+        # Imperative
         # Tick down per-enemy hit cooldowns
-        for enemy_id in list(self.enemy_hit_cooldowns.keys()):
-            remaining = self.enemy_hit_cooldowns[enemy_id] - dt
-            if remaining <= 0.0:
-                del self.enemy_hit_cooldowns[enemy_id]
-            else:
-                self.enemy_hit_cooldowns[enemy_id] = remaining
+        # for enemy_id in list(self.enemy_hit_cooldowns.keys()):
+        #     remaining = self.enemy_hit_cooldowns[enemy_id] - dt
+        #     if remaining <= 0.0:
+        #         del self.enemy_hit_cooldowns[enemy_id]
+        #     else:
+        #         self.enemy_hit_cooldowns[enemy_id] = remaining
+
+        # FPR
+        # Build updated cooldown dict without mutating during iteration
+        self.enemy_hit_cooldowns = {
+            enemy_id: remaining - dt
+            for enemy_id, remaining in self.enemy_hit_cooldowns.items()
+            if remaining - dt > 0.0
+        }
 
         weapons = self.weapon_repository.find_all()
         if not weapons:
@@ -178,7 +188,8 @@ class GameSession:
         self.xp_object_repository.save(xp_obj)
         return xp_obj
 
-    def _collect_nearby_xp(self) -> None:
+    # Imperative
+    def _collect_nearby_xp_imperative(self) -> None:
         # Collect active XP objects overlapping with the player hitbox
         for xp_obj in self.xp_object_repository.find_all_active():
             if self._rects_overlap(self.player.x, self.player.y, xp_obj.x, xp_obj.y):
@@ -186,3 +197,28 @@ class GameSession:
                 level_up_events = self.xp_progression.add_xp(xp_obj.xp_value)
                 if level_up_events:
                     self.open_shop()
+
+    # FPR
+    def _collect_nearby_xp(self) -> None:
+        # Filter active XP objects overlapping with the player hitbox
+        collected_gems = list(
+            filter(
+                lambda xp_obj: self._rects_overlap(self.player.x, self.player.y, xp_obj.x, xp_obj.y),
+                self.xp_object_repository.find_all_active(),
+            )
+        )
+        if not collected_gems:
+            return
+
+        # Mark matched gems as collected before aggregating XP
+        for xp_obj in collected_gems:
+            xp_obj.collect()
+
+        # Aggregate collected XP values via map and reduce
+        total_xp = reduce(
+            lambda acc, value: acc + value,
+            map(lambda xp_obj: xp_obj.xp_value, collected_gems),
+            0,
+        )
+        if self.xp_progression.add_xp(total_xp):
+            self.open_shop()
