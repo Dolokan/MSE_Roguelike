@@ -26,7 +26,7 @@ class Enemy:
             raise ValueError("name must not exceed 20 characters.")
         if self.speed <= 0:
             raise ValueError("speed must be greater than 0.")
-    @log_execution
+        
     def take_damage(self, raw_damage: int) -> bool:
         if raw_damage < 0:
             raise ValueError("Damage must be non-negative.")
