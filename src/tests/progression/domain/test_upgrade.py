@@ -1,7 +1,7 @@
 
 import pytest
 
-from src.progression.domain.upgrade import Upgrade, StatType
+from src.progression.domain.value_objects.upgrade import Upgrade, StatType
 
 
 # ---------------------------------------------------------------------------
@@ -11,12 +11,12 @@ from src.progression.domain.upgrade import Upgrade, StatType
 def test_create_valid_upgrade() -> None:
     upgrade = Upgrade(
         name="DamageBoost",
-        stat_type=StatType.DAMAGE,
+        stat_type=StatType.POWER,
         modifier=1.5,
     )
 
     assert upgrade.name == "DamageBoost"
-    assert upgrade.stat_type == StatType.DAMAGE
+    assert upgrade.stat_type == StatType.POWER
     assert upgrade.modifier == 1.5
 
 
@@ -37,7 +37,7 @@ def test_apply_upgrade_modifier(
 ) -> None:
     upgrade = Upgrade(
         name="DamageBoost",
-        stat_type=StatType.DAMAGE,
+        stat_type=StatType.POWER,
         modifier=modifier,
     )
 
@@ -76,7 +76,7 @@ def test_create_upgrade_with_invalid_name_raises_value_error() -> None:
     with pytest.raises(ValueError):
         Upgrade(
             name="AB",
-            stat_type=StatType.DAMAGE,
+            stat_type=StatType.POWER,
             modifier=1.5,
         )
 
@@ -94,7 +94,7 @@ def test_create_upgrade_with_invalid_modifier_raises_value_error() -> None:
     with pytest.raises(ValueError):
         Upgrade(
             name="DamageBoost",
-            stat_type=StatType.DAMAGE,
+            stat_type=StatType.POWER,
             modifier=-1.5,
         )
 
@@ -102,7 +102,7 @@ def test_create_upgrade_with_invalid_modifier_raises_value_error() -> None:
 def test_apply_upgrade_to_invalid_value_raises_value_error() -> None:
     upgrade = Upgrade(
         name="DamageBoost",
-        stat_type=StatType.DAMAGE,
+        stat_type=StatType.POWER,
         modifier=1.5,
     )
 

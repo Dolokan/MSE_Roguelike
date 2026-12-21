@@ -9,7 +9,9 @@ from src.combat.domain.services.collision_service import CollisionService
 from src.combat.infrastructure.repositories.in_memory_enemy_repository import InMemoryEnemyRepository
 from src.combat.infrastructure.repositories.in_memory_weapon_repository import InMemoryWeaponRepository
 from src.combat.infrastructure.repositories.in_memory_xp_object_repository import InMemoryXPObjectRepository
-from src.progression.domain.xp_progression import XPProgression
+from src.progression.domain.model.inventory import Inventory
+from src.progression.domain.model.xp_progression import XPProgression
+from src.progression.domain.value_objects.player_stats import PlayerStats
 from src.ui.asset_manager import load_assets
 from src.ui.debug import debug
 from src.ui.game_over_menu import GameOverMenu
@@ -44,7 +46,7 @@ class Game:
         self.spawn_service = EnemySpawnService(self.enemy_repo)
         self.weapon_repo = InMemoryWeaponRepository()
         self.weapon_repo.save(
-            Weapon(weapon_id=1, name="Orbit_Chicken", power=50, range=85, attack_cooldown=0.5)
+            Weapon(weapon_id=1, name="Orbit_Chicken", power=50, range=85, fire_rate=2.0)
         )
         self.collision_service = CollisionService()
         self.xp_object_repository = InMemoryXPObjectRepository()
@@ -57,13 +59,19 @@ class Game:
             collision_service=self.collision_service,
             xp_object_repository=self.xp_object_repository,
             xp_progression=self.xp_progression,
+            inventory=Inventory(),
+            base_player_stats=PlayerStats()
         )
 
         # Spawn an initial test enemy
         self.spawn_service.spawn_slime_at_arena_edge(self.session.spawn_bounds)
 
         # Instantiate UI views with callbacks
-        self.shop_menu = ShopMenu(screen=self.screen, on_close=self.session.close_shop)
+        self.shop_menu = ShopMenu(
+            screen=self.screen,
+            on_close=self.session.close_shop,
+            on_select_upgrade=self.session.apply_upgrade
+        )
         self.game_over_menu = GameOverMenu(
             screen=self.screen,
             on_restart=self._reset_game,
