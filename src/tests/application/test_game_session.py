@@ -8,7 +8,9 @@ from src.combat.domain.services.collision_service import CollisionService
 from src.combat.infrastructure.repositories.in_memory_enemy_repository import InMemoryEnemyRepository
 from src.combat.infrastructure.repositories.in_memory_weapon_repository import InMemoryWeaponRepository
 from src.combat.infrastructure.repositories.in_memory_xp_object_repository import InMemoryXPObjectRepository
-from src.progression.domain.xp_progression import XPProgression
+from src.progression.domain.model.inventory import Inventory
+from src.progression.domain.model.xp_progression import XPProgression
+from src.progression.domain.value_objects.player_stats import PlayerStats
 
 
 def create_test_session(player_x: float = 400.0, player_y: float = 300.0) -> GameSession:
@@ -28,13 +30,15 @@ def create_test_session(player_x: float = 400.0, player_y: float = 300.0) -> Gam
         collision_service=collision_service,
         xp_object_repository=xp_object_repo,
         xp_progression=xp_progression,
+        inventory=Inventory(),
+        base_player_stats=PlayerStats(),
     )
 
 
 def test_orbiting_weapon_moves_along_circle_around_player() -> None:
     # Arrange player with an orbiting weapon at fixed radius
     session = create_test_session(player_x=400.0, player_y=300.0)
-    weapon = Weapon(weapon_id=1, name="Orbit_Chicken", power=25, range=80, attack_cooldown=0.5)
+    weapon = Weapon(weapon_id=1, name="Orbit_Chicken", power=25, range=80, fire_rate=2.0)
     session.weapon_repository.save(weapon)
 
     start_x, start_y = session.get_orbit_weapon_position(weapon)
@@ -54,7 +58,7 @@ def test_orbiting_weapon_moves_along_circle_around_player() -> None:
 def test_orbiting_weapon_defeats_enemy_and_drops_xp_object() -> None:
     # Arrange lethal weapon hitting a slime on its orbit
     session = create_test_session(player_x=400.0, player_y=300.0)
-    weapon = Weapon(weapon_id=1, name="Orbit_Chicken", power=50, range=80, attack_cooldown=0.5)
+    weapon = Weapon(weapon_id=1, name="Orbit_Chicken", power=50, range=80, fire_rate=2.0)
     session.weapon_repository.save(weapon)
     slime = session.enemy_spawn_service.spawn_slime(x=480.0, y=300.0)
 

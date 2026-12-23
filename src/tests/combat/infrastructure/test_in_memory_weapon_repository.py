@@ -18,7 +18,7 @@ def sword() -> Weapon:
 
 @pytest.fixture
 def staff() -> Weapon:
-    return Weapon(weapon_id=2, name="Fire Staff", power=40, range=200, attack_cooldown=1.0)
+    return Weapon(weapon_id=2, name="Fire Staff", power=40, range=200, fire_rate=1.0)
 
 
 def test_save_and_find_by_id(repo: InMemoryWeaponRepository, sword: Weapon) -> None:

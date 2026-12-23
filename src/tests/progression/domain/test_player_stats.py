@@ -1,9 +1,8 @@
-
 import pytest
 
-from src.progression.domain.player_stats import PlayerStats
-from src.progression.domain.inventory import Inventory
-from src.progression.domain.upgrade import Upgrade, StatType
+from src.progression.domain.value_objects.player_stats import PlayerStats
+from src.progression.domain.model.inventory import Inventory
+from src.progression.domain.value_objects.upgrade import Upgrade, StatType
 
 
 # ---------------------------------------------------------------------------
@@ -31,8 +30,6 @@ def test_create_player_stats_with_default_values() -> None:
 
     assert stats.max_hp == 100.0
     assert stats.armor == 0.0
-    assert stats.damage == 10.0
-    assert stats.fire_rate == 1.0
     assert stats.xp_multiplier == 1.0
 
 
@@ -50,29 +47,33 @@ def test_calculate_single_upgrade() -> None:
     inventory = Inventory()
 
     inventory.add_upgrade(
-        create_upgrade("DamageBoost", StatType.DAMAGE, 1.5)
-    )
-
-    result = stats.calculate_with_inventory(inventory)
-
-    assert result.damage == 15.0
-
-
-def test_calculate_upgrades_for_different_stats() -> None:
-    stats = PlayerStats()
-    inventory = Inventory()
-
-    inventory.add_upgrade(
-        create_upgrade("DamageBoost", StatType.DAMAGE, 2.0)
-    )
-    inventory.add_upgrade(
         create_upgrade("HealthBoost", StatType.MAX_HP, 1.5)
     )
 
     result = stats.calculate_with_inventory(inventory)
 
-    assert result.damage == 20.0
     assert result.max_hp == 150.0
+
+
+def test_calculate_upgrades_for_different_stats() -> None:
+    stats = PlayerStats(armor=10.0)
+    inventory = Inventory()
+
+    inventory.add_upgrade(
+        create_upgrade("ArmorBoost", StatType.ARMOR, 2.0)
+    )
+    inventory.add_upgrade(
+        create_upgrade("HealthBoost", StatType.MAX_HP, 1.5)
+    )
+    inventory.add_upgrade(
+        create_upgrade("XpBoost", StatType.XP_MULTIPLIER, 1.25)
+    )
+
+    result = stats.calculate_with_inventory(inventory)
+
+    assert result.armor == 20.0
+    assert result.max_hp == 150.0
+    assert result.xp_multiplier == 1.25
 
 
 # ---------------------------------------------------------------------------
@@ -84,15 +85,15 @@ def test_multiple_upgrades_for_same_stat_stack() -> None:
     inventory = Inventory()
 
     inventory.add_upgrade(
-        create_upgrade("DamageBoost", StatType.DAMAGE, 1.5)
+        create_upgrade("HealthBoost", StatType.MAX_HP, 1.5)
     )
     inventory.add_upgrade(
-        create_upgrade("DamageBoost2", StatType.DAMAGE, 2.0)
+        create_upgrade("HealthBoost2", StatType.MAX_HP, 2.0)
     )
 
     result = stats.calculate_with_inventory(inventory)
 
-    assert result.damage == 30.0
+    assert result.max_hp == 300.0
 
 
 def test_upgrade_with_modifier_one_does_not_change_stat() -> None:
@@ -100,12 +101,12 @@ def test_upgrade_with_modifier_one_does_not_change_stat() -> None:
     inventory = Inventory()
 
     inventory.add_upgrade(
-        create_upgrade("DamageBoost", StatType.DAMAGE, 1.0)
+        create_upgrade("HealthBoost", StatType.MAX_HP, 1.0)
     )
 
     result = stats.calculate_with_inventory(inventory)
 
-    assert result.damage == 10.0
+    assert result.max_hp == 100.0
 
 
 def test_original_stats_remain_unchanged() -> None:
@@ -113,13 +114,26 @@ def test_original_stats_remain_unchanged() -> None:
     inventory = Inventory()
 
     inventory.add_upgrade(
-        create_upgrade("DamageBoost", StatType.DAMAGE, 2.0)
+        create_upgrade("HealthBoost", StatType.MAX_HP, 2.0)
     )
 
     result = stats.calculate_with_inventory(inventory)
 
-    assert stats.damage == 10.0
-    assert result.damage == 20.0
+    assert stats.max_hp == 100.0
+    assert result.max_hp == 200.0
+
+
+def test_weapon_upgrades_in_inventory_are_ignored() -> None:
+    stats = PlayerStats()
+    inventory = Inventory()
+
+    inventory.add_upgrade(
+        create_upgrade("PowerBoost", StatType.POWER, 2.0)
+    )
+
+    result = stats.calculate_with_inventory(inventory)
+
+    assert result == stats
 
 
 # ---------------------------------------------------------------------------
@@ -131,8 +145,8 @@ def test_remove_upgrade_changes_calculated_stats() -> None:
     inventory = Inventory()
 
     upgrade = create_upgrade(
-        "DamageBoost",
-        StatType.DAMAGE,
+        "HealthBoost",
+        StatType.MAX_HP,
         2.0,
     )
 
@@ -141,4 +155,4 @@ def test_remove_upgrade_changes_calculated_stats() -> None:
 
     result = stats.calculate_with_inventory(inventory)
 
-    assert result.damage == 10.0
+    assert result.max_hp == 100.0

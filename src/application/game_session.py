@@ -8,8 +8,12 @@ from src.combat.domain.services.collision_service import CollisionService
 from src.combat.infrastructure.repositories import XPObjectRepository
 from src.combat.infrastructure.repositories.in_memory_enemy_repository import EnemyRepository
 from src.combat.infrastructure.repositories.in_memory_weapon_repository import WeaponRepository
-from src.progression.domain.xp_progression import XPProgression
+from src.progression.domain.model.xp_progression import XPProgression
 from functools import reduce
+from src.progression.domain.model.inventory import Inventory
+from src.progression.domain.value_objects.player_stats import PlayerStats
+from src.progression.domain.value_objects.weapon_stats import WeaponStats
+from src.progression.domain.value_objects.upgrade import Upgrade
 
 
 class GameSession:
@@ -21,7 +25,9 @@ class GameSession:
             weapon_repository: WeaponRepository,
             collision_service: CollisionService,
             xp_object_repository: XPObjectRepository,
-            xp_progression: XPProgression
+            xp_progression: XPProgression,
+            inventory: Inventory,
+            base_player_stats: PlayerStats,
     ) -> None:
         self._next_xp_id = 0
         self.xp_object_repository = xp_object_repository
@@ -31,6 +37,8 @@ class GameSession:
         self.enemy_spawn_service = enemy_spawn_service
         self.weapon_repository = weapon_repository
         self.collision_service = collision_service
+        self.inventory = inventory
+        self.base_player_stats = base_player_stats
         self.is_paused = False
         self.is_game_over = False
 
@@ -63,6 +71,23 @@ class GameSession:
     def close_shop(self) -> None:
         # Resume simulation after upgrade selection
         self.is_paused = False
+    
+    def apply_upgrade(self, upgrade: Upgrade) -> None:
+        self.inventory.add_upgrade(upgrade)
+        new_player_stats = self.base_player_stats.calculate_with_inventory(self.inventory)
+        self.player.max_hp = new_player_stats.max_hp
+        self.player.armor = new_player_stats.armor
+
+        for weapon in self.weapon_repository.find_all():
+            new_weapon_stats = WeaponStats(
+                power=weapon.base_power,
+                fire_rate=weapon.base_fire_rate,
+            ).calculate_with_inventory(self.inventory)
+            weapon.update_stats(
+                power=new_weapon_stats.power,
+                fire_rate=new_weapon_stats.fire_rate,
+            )
+            self.weapon_repository.save(weapon)
 
     def get_orbit_weapon_positions(self) -> list[tuple[Weapon, float, float]]:
         # Compute current screen coordinates for all equipped orbiting weapons
@@ -157,7 +182,7 @@ class GameSession:
                 if self._rects_overlap(weapon_x, weapon_y, enemy.x, enemy.y):
                     weapon = weapons[0]
                     enemy_died = self.collision_service.process_weapon_enemy_collision(weapon.power, enemy)
-                    self.enemy_hit_cooldowns[enemy.enemy_id] = weapon.attack_cooldown
+                    self.enemy_hit_cooldowns[enemy.enemy_id] = 1.0 / weapon.fire_rate
                     if enemy_died:
                         self._drop_xp_at(enemy.x, enemy.y, value=25)
 
@@ -194,7 +219,8 @@ class GameSession:
         for xp_obj in self.xp_object_repository.find_all_active():
             if self._rects_overlap(self.player.x, self.player.y, xp_obj.x, xp_obj.y):
                 xp_obj.collect()
-                level_up_events = self.xp_progression.add_xp(xp_obj.xp_value)
+                xp_multiplier = self.base_player_stats.calculate_with_inventory(self.inventory).xp_multiplier
+                level_up_events = self.xp_progression.add_xp(int(xp_obj.xp_value * xp_multiplier))
                 if level_up_events:
                     self.open_shop()
 

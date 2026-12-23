@@ -1,8 +1,8 @@
 
 import pytest
 
-from src.progression.domain.inventory import Inventory
-from src.progression.domain.upgrade import Upgrade, StatType
+from src.progression.domain.model.inventory import Inventory
+from src.progression.domain.value_objects.upgrade import Upgrade, StatType
 
 
 # ---------------------------------------------------------------------------
@@ -12,7 +12,7 @@ from src.progression.domain.upgrade import Upgrade, StatType
 def create_test_upgrade(name: str = "DamageBoost") -> Upgrade:
     return Upgrade(
         name=name,
-        stat_type=StatType.DAMAGE,
+        stat_type=StatType.POWER,
         modifier=1.5,
     )
 

@@ -1,7 +1,7 @@
 # src/ui/shop_menu.py
 from typing import Callable, Optional
 import pygame
-from src.progression.domain.upgrade import StatType, Upgrade
+from src.progression.domain.value_objects.upgrade import StatType, Upgrade
 from src.ui.asset_manager import ASSETS
 from src.ui.ui_config import (
     TEXT_COLOR,
@@ -28,7 +28,7 @@ class ShopMenu:
 
         # Valid upgrade names matching UPGRADE_NAME_REGEX (no spaces allowed)
         self.options: list[Upgrade] = [
-            Upgrade(name="Sharp_Blade", stat_type=StatType.DAMAGE, modifier=1.2),
+            Upgrade(name="Sharp_Blade", stat_type=StatType.POWER, modifier=1.2),
             Upgrade(name="Iron_Skin", stat_type=StatType.ARMOR, modifier=1.15),
             Upgrade(name="Rapid_Fire", stat_type=StatType.FIRE_RATE, modifier=1.25),
         ]
