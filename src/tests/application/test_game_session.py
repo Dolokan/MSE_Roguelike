@@ -201,3 +201,21 @@ def test_paused_session_freezes_movement_and_collisions() -> None:
     # Assert neither position nor health changed during pause
     assert session.player.x == 400.0
     assert session.player.hp == 100
+
+def test_collecting_multiple_xp_gems_aggregates_total_xp() -> None:
+    # Arrange two overlapping XP gems whose combined value triggers a level-up
+    session = create_test_session(player_x=400.0, player_y=300.0)
+    first_gem = XPObject(xp_object_id=1, xp_value=60, x=400.0, y=300.0)
+    second_gem = XPObject(xp_object_id=2, xp_value=60, x=405.0, y=305.0)
+    session.xp_object_repository.save(first_gem)
+    session.xp_object_repository.save(second_gem)
+
+    # Act step simulation to filter and aggregate both gems in one frame
+    session.step(dt=1 / 60, move_dx=0.0, move_dy=0.0)
+
+    # Assert both gems are collected and remainder XP carries over cleanly
+    assert first_gem.is_collected is True
+    assert second_gem.is_collected is True
+    assert session.xp_progression.level == 2
+    assert session.xp_progression.xp == 20
+    assert session.is_paused is True
