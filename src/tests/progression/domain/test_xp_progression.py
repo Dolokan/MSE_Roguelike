@@ -1,7 +1,7 @@
 
 import pytest
 
-from src.progression.domain.xp_progression import (
+from src.progression.domain.model.xp_progression import (
     XPProgression,
     PlayerLeveledUp,
 )

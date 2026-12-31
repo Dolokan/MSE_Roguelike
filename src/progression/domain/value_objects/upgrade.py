@@ -11,7 +11,7 @@ from src.progression.domain.validations import (
 class StatType(Enum):
     MAX_HP = "MAX_HP"
     ARMOR = "ARMOR"
-    DAMAGE = "DAMAGE"
+    POWER = "POWER"
     FIRE_RATE = "FIRE_RATE"
     XP_MULTIPLIER = "XP_MULTIPLIER"
 

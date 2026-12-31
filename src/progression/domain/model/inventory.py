@@ -1,7 +1,7 @@
 # src/progression/domain/inventory.py
 from dataclasses import dataclass, field
 
-from src.progression.domain.upgrade import Upgrade
+from src.progression.domain.value_objects.upgrade import Upgrade
 
 
 @dataclass
