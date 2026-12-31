@@ -1,3 +1,5 @@
+# src\ui\level_view.py
+
 import pygame
 from src.application.game_session import GameSession
 from src.ui.asset_manager import ASSETS

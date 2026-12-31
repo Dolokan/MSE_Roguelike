@@ -1,5 +1,9 @@
 # src/application/game_session.py
+
 import math
+from typing import Optional
+from src.progression.application.services.inventory_service import InventoryService
+from src.progression.domain.events import StatsUpdated, UpgradeSelected
 from src.combat.application.services.enemy_spawn_service import EnemySpawnService
 from src.combat.domain.model.Player import Player
 from src.combat.domain.model.Weapon import Weapon
@@ -28,6 +32,7 @@ class GameSession:
             xp_progression: XPProgression,
             inventory: Inventory,
             base_player_stats: PlayerStats,
+            inventory_service: Optional[InventoryService] = None,
     ) -> None:
         self._next_xp_id = 0
         self.xp_object_repository = xp_object_repository
@@ -39,6 +44,12 @@ class GameSession:
         self.collision_service = collision_service
         self.inventory = inventory
         self.base_player_stats = base_player_stats
+        self.inventory_service = (
+            inventory_service
+            if inventory_service is not None
+            else InventoryService(inventory=inventory, base_stats=base_player_stats)
+        )
+        self.current_xp_multiplier = base_player_stats.xp_multiplier
         self.is_paused = False
         self.is_game_over = False
 
@@ -71,13 +82,47 @@ class GameSession:
     def close_shop(self) -> None:
         # Resume simulation after upgrade selection
         self.is_paused = False
-    
-    def apply_upgrade(self, upgrade: Upgrade) -> None:
-        self.inventory.add_upgrade(upgrade)
-        new_player_stats = self.base_player_stats.calculate_with_inventory(self.inventory)
-        self.player.max_hp = new_player_stats.max_hp
-        self.player.armor = new_player_stats.armor
 
+    def apply_upgrade(self, upgrade: Upgrade) -> None:
+        # Translate direct upgrade call into UpgradeSelected domain event
+        event = UpgradeSelected(
+            player_id=self.player.player_id,
+            upgrade_name=upgrade.name,
+            stat_type=upgrade.stat_type.value,
+            modifier=upgrade.modifier,
+        )
+        self.handle_upgrade_selected(event)
+
+    def handle_upgrade_selected(self, event: UpgradeSelected) -> StatsUpdated:
+        # Reject events addressed to a different player before mutating inventory
+        if event.player_id != self.player.player_id:
+            raise ValueError(
+                f"Event player_id {event.player_id} does not match "
+                f"session player_id {self.player.player_id}."
+            )
+
+        # Delegate persistence and player stat calculation to progression service
+        stats_event = self.inventory_service.add_upgrade(event)
+        self.apply_stats_updated(stats_event)
+
+        # Keep weapon stats in sync until weapon stats emit their own event
+        self._recalculate_weapon_stats()
+        return stats_event
+
+    def apply_stats_updated(self, event: StatsUpdated) -> None:
+        # Reject stats events addressed to a different player
+        if event.player_id != self.player.player_id:
+            raise ValueError(
+                f"Event player_id {event.player_id} does not match "
+                f"session player_id {self.player.player_id}."
+            )
+
+        self.player.max_hp = event.max_hp
+        self.player.armor = event.armor
+        self.current_xp_multiplier = event.xp_multiplier
+
+    def _recalculate_weapon_stats(self) -> None:
+        # Recompute equipped weapon stats from current inventory
         for weapon in self.weapon_repository.find_all():
             new_weapon_stats = WeaponStats(
                 power=weapon.base_power,
@@ -246,5 +291,7 @@ class GameSession:
             map(lambda xp_obj: xp_obj.xp_value, collected_gems),
             0,
         )
-        if self.xp_progression.add_xp(total_xp):
+        # Apply active XP multiplier from recalculated player stats
+        effective_xp = int(total_xp * self.current_xp_multiplier)
+        if self.xp_progression.add_xp(effective_xp):
             self.open_shop()

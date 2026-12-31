@@ -7,7 +7,7 @@ from src.application.game_session import GameSession
 from src.combat.application.services.enemy_spawn_service import EnemySpawnService
 from src.combat.domain.model.Player import Player
 from src.combat.domain.model.Weapon import Weapon
-from src.infrastructure.logging import log_execution
+# from src.infrastructure.logging import log_execution
 from src.combat.domain.services.collision_service import CollisionService
 from src.combat.infrastructure.repositories.in_memory_enemy_repository import InMemoryEnemyRepository
 from src.combat.infrastructure.repositories.in_memory_weapon_repository import InMemoryWeaponRepository
